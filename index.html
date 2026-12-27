@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HF — Crypto & Futures Terminal</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --panel: #121212;
+      --panel-2: #191919;
+      --border: #262626;
+      --text: #f5f5f5;
+      --muted: #9a9a9a;
+      --accent: #ffffff;
+      --green: #16a34a;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--panel);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 1px; }
+    .tabs { display: flex; gap: 8px; }
+    .tab {
+      background: transparent; color: var(--muted); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    }
+    .tab.active { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 700; }
+    main { max-width: 1200px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; }
+    .grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 14px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    select, input {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 9px 10px; border-radius: 8px; width: 100%; font-size: 14px;
+    }
+    .btn {
+      width: 100%; padding: 11px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;
+    }
+    .btn-buy { background: var(--green); color: #fff; }
+    .btn-sell { background: var(--red); color: #fff; }
+    .btn-ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; }
+    canvas { width: 100%; height: 280px; background: #070707; border-radius: 10px; border: 1px solid var(--border); display: block; }
+    .stack { display: grid; gap: 10px; margin-top: 10px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-label="HF Logo">
+        <polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="none" stroke="#fff" stroke-width="5"/>
+        <path d="M26 72V28h11v18h10V28h11v44H47V55H37v17H26zm37 0V28h20v10H74v10h8v10h-8v14H63z" fill="#fff"/>
+        <polyline points="20,66 42,46 54,55 80,24" fill="none" stroke="#fff" stroke-width="6"/>
+      </svg>
+      <span>HF</span>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-view="trade">Trade</button>
+      <button class="tab" data-view="markets">Markets</button>
+      <button class="tab" data-view="wallet">Wallet</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="view-trade" class="grid">
+      <div class="card">
+        <div class="row" style="margin-bottom:10px;">
+          <div>
+            <strong id="pairTitle">BTC/USDT</strong>
+            <span id="pairPrice" style="margin-left:8px; font-weight:700;">$88,420.00</span>
+          </div>
+          <div class="row">
+            <button class="btn-ghost tf" data-tf="1m">1m</button>
+            <button class="btn-ghost tf" data-tf="5m">5m</button>
+            <button class="btn-ghost tf" data-tf="1h">1h</button>
+          </div>
+        </div>
+        <canvas id="chart" width="800" height="280"></canvas>
+        <div class="stack">
+          <strong>Open Positions</strong>
+          <table>
+            <thead><tr><th>Pair</th><th>Side</th><th>Size</th><th>PnL</th><th>Action</th></tr></thead>
+            <tbody id="positionsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>Place Order (Demo)</strong>
+        <div class="stack">
+          <select id="pairSelect">
+            <option value="BTC/USDT">BTC/USDT</option>
+            <option value="ETH/USDT">ETH/USDT</option>
+            <option value="SOL/USDT">SOL/USDT</option>
+            <option value="XAU/USDT">XAU/USDT</option>
+          </select>
+          <input id="marginInput" type="number" value="100" min="1" placeholder="Margin (USDT)" />
+          <input id="levInput" type="number" value="20" min="1" max="100" placeholder="Leverage (1-100x)" />
+          <div class="row">
+            <button class="btn btn-buy" id="buyBtn">Long / Buy</button>
+            <button class="btn btn-sell" id="sellBtn">Short / Sell</button>
+          </div>
+          <div class="muted">Simulated terminal for UI & strategy testing.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-markets" class="card hidden">
+      <strong>Markets</strong>
+      <div class="stack">
+        <table>
+          <thead><tr><th>Pair</th><th>Price</th><th>24h</th></tr></thead>
+          <tbody id="marketsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-wallet" class="card hidden">
+      <div class="row">
+        <div>
+          <div class="muted">Demo Balance</div>
+          <h2 id="balanceText">1000.00 USDT</h2>
+        </div>
+        <div class="row">
+          <button class="btn-ghost" id="challengeBtn">15$ Challenge</button>
+          <button class="btn-ghost" id="resetBtn">Reset 1000$</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const prices = { 'BTC/USDT': 88420, 'ETH/USDT': 3120, 'SOL/USDT': 186, 'XAU/USDT': 2740 };
+    let balance = 1000;
+    let positions = [];
+    let activePair = 'BTC/USDT';
+    let candles = Array.from({ length: 45 }, (_, i) => {
+      const base = prices[activePair] + Math.sin(i / 4) * 300;
+      return { o: base - 80, c: base + 90, h: base + 220, l: base - 190 };
+    });
+
+    const canvas = document.getElementById('chart');
+    const ctx = canvas.getContext('2d');
+
+    function renderChart() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const highs = candles.map(k => k.h), lows = candles.map(k => k.l);
+      const max = Math.max(...highs), min = Math.min(...lows);
+      const w = canvas.width / candles.length;
+      candles.forEach((k, i) => {
+        const x = i * w + w * 0.2;
+        const bw = Math.max(3, w * 0.6);
+        const yO = canvas.height - ((k.o - min) / (max - min || 1)) * (canvas.height - 30) - 15;
+        const yC = canvas.height - ((k.c - min) / (max - min || 1)) * (canvas.height - 30) - 15;
+        const yH = canvas.height - ((k.h - min) / (max - min || 1)) * (canvas.height - 30) - 15;
+        const yL = canvas.height - ((k.l - min) / (max - min || 1)) * (canvas.height - 30) - 15;
+        ctx.strokeStyle = '#737373';
+        ctx.beginPath(); ctx.moveTo(x + bw / 2, yH); ctx.lineTo(x + bw / 2, yL); ctx.stroke();
+        ctx.fillStyle = k.c >= k.o ? '#16a34a' : '#dc2626';
+        ctx.fillRect(x, Math.min(yO, yC), bw, Math.max(2, Math.abs(yC - yO)));
+      });
+    }
+
+    function tick() {
+      const last = candles[candles.length - 1];
+      const delta = (Math.random() - 0.49) * (prices[activePair] * 0.0025);
+      const nextC = Math.max(1, last.c + delta);
+      prices[activePair] = nextC;
+      candles.push({ o: last.c, c: nextC, h: Math.max(last.c, nextC) + Math.abs(delta) * 0.7, l: Math.min(last.c, nextC) - Math.abs(delta) * 0.7 });
+      if (candles.length > 45) candles.shift();
+      document.getElementById('pairTitle').textContent = activePair;
+      document.getElementById('pairPrice').textContent = '$' + nextC.toFixed(2);
+      document.getElementById('balanceText').textContent = balance.toFixed(2) + ' USDT';
+      renderMarkets();
+      renderPositions();
+      renderChart();
+    }
+
+    function openPos(side) {
+      const margin = Number(document.getElementById('marginInput').value || 0);
+      const lev = Math.min(100, Math.max(1, Number(document.getElementById('levInput').value || 1)));
+      if (margin <= 0 || margin > balance) return;
+      balance -= margin;
+      positions.push({ id: Date.now(), pair: activePair, side, margin, lev, entry: prices[activePair] });
+      tick();
+    }
+
+    function closePos(id) {
+      const idx = positions.findIndex(p => p.id === id);
+      if (idx === -1) return;
+      const p = positions[idx];
+      const diff = (prices[p.pair] - p.entry) / p.entry;
+      const pnl = p.margin * p.lev * (p.side === 'LONG' ? diff : -diff);
+      balance = Math.max(0, balance + p.margin + pnl);
+      positions.splice(idx, 1);
+      tick();
+    }
+
+    function renderPositions() {
+      const body = document.getElementById('positionsBody');
+      body.innerHTML = positions.map(p => {
+        const diff = (prices[p.pair] - p.entry) / p.entry;
+        const pnl = p.margin * p.lev * (p.side === 'LONG' ? diff : -diff);
+        return `<tr><td>${p.pair}</td><td>${p.side} ${p.lev}x</td><td>$${p.margin.toFixed(0)}</td><td style="color:${pnl>=0?'#22c55e':'#ef4444'}">${pnl.toFixed(2)}</td><td><button class="btn-ghost" onclick="closePos(${p.id})">Close</button></td></tr>`;
+      }).join('') || '<tr><td colspan="5" class="muted">No open positions</td></tr>';
+    }
+
+    function renderMarkets() {
+      document.getElementById('marketsBody').innerHTML = Object.entries(prices).map(([k, v]) =>
+        `<tr><td>${k}</td><td>$${v.toFixed(2)}</td><td>+1.4%</td></tr>`
+      ).join('');
+    }
+
+    document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      ['trade', 'markets', 'wallet'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== btn.dataset.view));
+    }));
+
+    document.getElementById('pairSelect').addEventListener('change', e => {
+      activePair = e.target.value;
+      const base = prices[activePair];
+      candles = Array.from({ length: 45 }, (_, i) => ({ o: base - 10, c: base + (i % 2 ? 8 : -6), h: base + 18, l: base - 18 }));
+      tick();
+    });
+    document.getElementById('buyBtn').addEventListener('click', () => openPos('LONG'));
+    document.getElementById('sellBtn').addEventListener('click', () => openPos('SHORT'));
+    document.getElementById('challengeBtn').addEventListener('click', () => { balance = 15; positions = []; tick(); });
+    document.getElementById('resetBtn').addEventListener('click', () => { balance = 1000; positions = []; tick(); });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    tick();
+    setInterval(tick, 1800);
+  </script>
+</body>
+</html>
